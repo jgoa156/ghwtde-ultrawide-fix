@@ -93,10 +93,15 @@ namespace
 	constexpr uint32_t kHudRoot = 0x39155705;        // hud_root
 
 	enum Kind : uint8_t { K_OTHER, K_SPRITE, K_TEXT };
+	// wide (1.3): placed like centre, but drawn through the full viewport with the vertices remapped (x' = ox + x * k), so
+	// whatever the element draws outside the 16:9 canvas (x < 0 or > 1280 canvas units) shows on the sides instead of
+	// being cut at the 16:9 edges; its clip window (scissor) is mapped the same way. Sprites and texts drawn with
+	// DrawPrimitiveUP / DrawIndexedPrimitiveUP (pre-transformed screen positions); a draw from a vertex buffer falls
+	// back to centre.
 	enum Mode : uint8_t { M_CENTRE, M_LEFT, M_RIGHT, M_STRETCH, M_COVER, M_SLICE, M_TILE, M_KEEP, M_BARS, M_SPAN, M_FILL_LEFT,
-		M_FILL_RIGHT, M_COUNT };
+		M_FILL_RIGHT, M_WIDE, M_COUNT };
 	const char *const kModeNames[] = { "centre", "left", "right", "stretch", "cover", "slice", "tile", "keep", "bars", "span",
-		"fillleft", "fillright" };
+		"fillleft", "fillright", "wide" };
 
 	struct TexRule
 	{
@@ -136,6 +141,12 @@ namespace
 		{ 0x6139b417, M_COVER },  // you_rock_physics: the exploding YOU ROCK text's container (WoR theme's glow, explosion)
 		{ 0x32cc87b4, M_COVER },  // exploding_particle_container: the sparks around the exploding text
 		{ 0x881079ee, M_COVER },  // WoR_HUD_yourock_fx: GH5 / WoR HUD mod's WoR YOU ROCK lightning bolts
+		// the vocal highways (vocals_highway_p1..p4): wide, so a HUD that runs the note strip to the screen edges on wide
+		// screens (GH5 / WoR HUD mod 2.13) isn't cut at the 16:9 edges; the stock strip stays inside them as before
+		{ 0xc1b5818a, M_WIDE },
+		{ 0x58bcd030, M_WIDE },
+		{ 0x2fbbe0a6, M_WIDE },
+		{ 0xb1df7505, M_WIDE },
 	};
 	const std::pair<uint32_t, TexRule> kDefaultTex[] = {
 		{ 0x5049d8f2, { M_TILE, 0.58f, 1.0f, 0.04f } },   // title screen wall (logo baked in on the left half)
@@ -243,6 +254,11 @@ namespace
 
 	// ---- dump / catalog ----
 	bool g_dump_request = false, g_key_down = false;
+	std::unordered_set<uint32_t> g_dump_frames;   // DumpFrames: frames dumped without the key
+	// wide mode (map_ui -> the UP draw hooks): this draw's vertices get x' = g_wide_ox + x * g_wide_k
+	bool g_wide_pending = false, g_draw_up = false;
+	float g_wide_ox = 0, g_wide_k = 1;
+	uint32_t g_wide_logged = 0;
 	FILE *g_dump = nullptr;
 	uint32_t g_dump_index = 0;
 	char g_dump_path[MAX_PATH] = {}, g_catalog_path[MAX_PATH] = {};
@@ -854,7 +870,7 @@ namespace
 	void apply_mode(IDirect3DDevice9 *dev, Mode m, float bw, float w169)
 	{
 		float off, scale;
-		mode_xform(m, bw, w169, off, scale);
+		mode_xform(m, bw, w169, off, scale);   // wide: the scissor as centre (the vertices move there too)
 
 		DWORD scissor = FALSE;
 		if (SUCCEEDED(dev->GetRenderState(D3DRS_SCISSORTESTENABLE, &scissor)) && scissor)
@@ -867,6 +883,12 @@ namespace
 				RECT t = g_sc_game;
 				t.left = static_cast<LONG>(off + g_sc_game.left * scale + 0.5f);
 				t.right = static_cast<LONG>(off + g_sc_game.right * scale + 0.5f);
+				// wide: a clip window wider than the screen comes clamped to the backbuffer on the right (its left
+				// edge comes through negative and maps past the screen's left edge), so a right edge at the full
+				// width stays there instead of landing on the 16:9 edge (GH5 / WoR HUD 2.13 run 2026-12-02: notes
+				// cut at 2240 of 2560)
+				if (m == M_WIDE && g_sc_game.right >= static_cast<LONG>(bw) - 1)
+					t.right = static_cast<LONG>(bw);
 				if (!same_rc(t, r))
 					dev->SetScissorRect(&t);
 				g_sc_set = t;
@@ -879,6 +901,8 @@ namespace
 			return;
 		if (!(g_vp_ours && same_vp(vp, g_vp_set)))
 			g_vp_game = vp;
+		if (m == M_WIDE)
+			off = 0, scale = 1;                      // wide: the full viewport, the vertices remapped instead
 		D3DVIEWPORT9 t = g_vp_game;
 		t.X = static_cast<DWORD>(off + g_vp_game.X * scale + 0.5f);
 		t.Width = static_cast<DWORD>(g_vp_game.Width * scale + 0.5f);
@@ -1120,6 +1144,14 @@ namespace
 		}
 		if (m == M_KEEP)
 			m = M_CENTRE;
+		if (m == M_WIDE && !g_draw_up)
+			m = M_CENTRE;                                 // drawn from a vertex buffer: can't move its vertices
+		if (m == M_WIDE)
+		{
+			g_wide_pending = true;
+			g_wide_ox = (fw - w169) * 0.5f;
+			g_wide_k = w169 / fw;
+		}
 
 		apply_mode(dev, m, fw, w169);
 		if (bars && g_movie_covered_frame != frame_now)
@@ -1174,9 +1206,10 @@ namespace
 			}
 			float c[16] = {};
 			dev->GetVertexShaderConstantF(0, c, 4);
-			fprintf(g_dump, "     [%s %u] fvf %lx vb %p off %u stride %u decl %s vs %08x c0 %.3f %.3f %.3f %.3f c1 %.3f %.3f %.3f %.3f\n",
-				g_draw_indexed ? "indexed" : "draw", g_draw_vertices, fvf, static_cast<void *>(vb), off, stride, decl_txt, vs_hash,
-				c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
+			fprintf(g_dump, "     [%s%s %u] fvf %lx vb %p off %u stride %u decl %s vs %08x c0 %.4f %.4f %.4f %.4f c1 %.4f %.4f %.4f %.4f"
+				" c2 %.4f %.4f %.4f %.4f c3 %.4f %.4f %.4f %.4f\n",
+				g_draw_indexed ? "indexed" : "draw", g_draw_up ? " up" : "", g_draw_vertices, fvf, static_cast<void *>(vb), off, stride,
+				decl_txt, vs_hash, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12], c[13], c[14], c[15]);
 			if (vb != nullptr)
 				vb->Release();
 		}
@@ -1253,6 +1286,8 @@ namespace
 		}
 		const bool key = (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_SHIFT) & 0x8000) && (GetAsyncKeyState('U') & 0x8000);
 		if (key && !g_key_down)
+			g_dump_request = true;
+		if (!g_dump_frames.empty() && g_dump_frames.count(now) != 0)
 			g_dump_request = true;
 		g_key_down = key;
 		if (g_dump_request && g_dump_path[0] != 0)
@@ -1406,6 +1441,13 @@ namespace
 		read_ids("Right", M_RIGHT);
 		read_ids("Centre", M_CENTRE);
 		read_ids("Bars", M_BARS);
+		read_ids("Wide", M_WIDE);
+		// developer: dump these frames' 2D draws (frame numbers, comma-separated; for test runs without a keyboard)
+		g_dump_frames.clear();
+		char buf[512] = {};
+		if (read_string("DumpFrames", buf, sizeof buf))
+			for (char *ctx = nullptr, *tok = strtok_s(buf, ", ;", &ctx); tok != nullptr; tok = strtok_s(nullptr, ", ;", &ctx))
+				g_dump_frames.insert(static_cast<uint32_t>(strtoul(tok, nullptr, 10)));
 	}
 
 	// =========================================================================================================
@@ -1468,11 +1510,12 @@ namespace
 		}
 	}
 
-	void before_draw(IDirect3DDevice9 *dev, UINT vertices, bool indexed)
+	void before_draw(IDirect3DDevice9 *dev, UINT vertices, bool indexed, bool up = false)
 	{
 		if (g_backbuffer == nullptr)
 			refresh_backbuffer(dev);
-		g_draw_vertices = vertices, g_draw_indexed = indexed;
+		g_draw_vertices = vertices, g_draw_indexed = indexed, g_draw_up = up;
+		g_wide_pending = false;
 		g_in_ours = true;
 		map_ui(dev);
 		g_in_ours = false;
@@ -1501,20 +1544,58 @@ namespace
 		return g_dip(dev, t, base, minv, nv, start, n);
 	}
 
+	// wide mode: a copy of the draw's vertices with x' = ox + x * k (x = the first float of each vertex, screen pixels as
+	// the full-screen 2D layer lays them out), or nullptr to draw them unchanged
+	const void *wide_vertices(const void *data, UINT count, UINT stride)
+	{
+		static uint8_t *buf = nullptr;
+		static size_t cap = 0;
+		if (!g_wide_pending)
+			return nullptr;
+		g_wide_pending = false;
+		if (data == nullptr || count == 0 || stride < 8)
+			return nullptr;
+		const size_t bytes = static_cast<size_t>(count) * stride;
+		if (bytes > cap)
+		{
+			delete[] buf;
+			cap = bytes * 2;
+			buf = new uint8_t[cap];
+		}
+		memcpy(buf, data, bytes);
+		float x0 = 1e30f, x1 = -1e30f;
+		for (UINT i = 0; i < count; ++i)
+		{
+			float *x = reinterpret_cast<float *>(buf + static_cast<size_t>(i) * stride);
+			x0 = *x < x0 ? *x : x0, x1 = *x > x1 ? *x : x1;
+			*x = g_wide_ox + *x * g_wide_k;
+		}
+		if (g_wide_logged < 4)
+		{
+			++g_wide_logged;
+			log_msg("wide: %s draw, %u vertices, stride %u, x %.1f..%.1f px -> %.1f..%.1f", g_cur_kind == K_TEXT ? "text" : "sprite",
+				count, stride, x0, x1, g_wide_ox + x0 * g_wide_k, g_wide_ox + x1 * g_wide_k);
+		}
+		return buf;
+	}
+
 	HRESULT __stdcall dpup_hook(IDirect3DDevice9 *dev, D3DPRIMITIVETYPE t, UINT n, const void *data, UINT stride)
 	{
 		if (g_in_ours)
 			return g_up_orig(dev, t, n, data, stride);
-		before_draw(dev, prim_vertices(t, n), false);
-		return movie_up(dev, t, n, data, stride);
+		before_draw(dev, prim_vertices(t, n), false, true);
+		const void *w = wide_vertices(data, prim_vertices(t, n), stride);
+		return movie_up(dev, t, n, w != nullptr ? w : data, stride);
 	}
 
 	HRESULT __stdcall dipup_hook(IDirect3DDevice9 *dev, D3DPRIMITIVETYPE t, UINT minv, UINT nv, UINT n, const void *idx, D3DFORMAT fmt,
 	                             const void *data, UINT stride)
 	{
-		if (!g_in_ours)
-			before_draw(dev, prim_vertices(t, n), true);
-		return g_dipup(dev, t, minv, nv, n, idx, fmt, data, stride);
+		if (g_in_ours)
+			return g_dipup(dev, t, minv, nv, n, idx, fmt, data, stride);
+		before_draw(dev, prim_vertices(t, n), true, true);
+		const void *w = wide_vertices(data, minv + nv, stride);
+		return g_dipup(dev, t, minv, nv, n, idx, fmt, w != nullptr ? w : data, stride);
 	}
 
 	HRESULT __stdcall set_rt_hook(IDirect3DDevice9 *dev, DWORD index, IDirect3DSurface9 *s)
@@ -1717,12 +1798,12 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
 			sprintf_s(old_addon, "%sghwtde_ultrawide.addon32", exe);
 		if (old_addon[0] != 0 && GetFileAttributesA(old_addon) != INVALID_FILE_ATTRIBUTES)
 		{
-			log_msg("GHWT:DE Ultrawide Fix 1.2: 3D FOV %s; 2D layer OFF: delete the old ghwtde_ultrawide.addon32 (1.0) from the game folder",
+			log_msg("GHWT:DE Ultrawide Fix 1.3: 3D FOV %s; 2D layer OFF: delete the old ghwtde_ultrawide.addon32 (1.0) from the game folder",
 				g_fov_status.c_str());
 			return TRUE;
 		}
 		const bool ok = hook_import();
-		log_msg("GHWT:DE Ultrawide Fix 1.2: %s (d3d9: %s); 3D FOV: %s", ok ? "Direct3DCreate9 hooked" : "Direct3DCreate9 import NOT found",
+		log_msg("GHWT:DE Ultrawide Fix 1.3: %s (d3d9: %s); 3D FOV: %s", ok ? "Direct3DCreate9 hooked" : "Direct3DCreate9 import NOT found",
 			d3d9_provider(), g_fov_status.c_str());
 	}
 	else if (reason == DLL_PROCESS_DETACH && g_catalog != nullptr)
