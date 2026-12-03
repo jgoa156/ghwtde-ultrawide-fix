@@ -20,6 +20,7 @@ Main features
 * Full-screen backgrounds fill the screen without distortion: the title screen wall, song list side art and every YOU ROCK theme.
 * Gradients and dimmers stretch to the full width.
 * Side panels (Career / Quickplay mode select, instrument select, the song intro) are pinned to the left edge of the screen.
+* The vocal highway runs the full screen width (its "wide" mode), so a widened vocal strip such as the GH5 / WoR HUD's isn't cut at the 16:9 edges (new in 1.3).
 * Loading screens are shown as 16:9 with black side bars. One setting (LoadingFill) makes them fill the width instead.
 * It does nothing at 16:9 or narrower.
 * Every rule can be changed in ghwtde_ultrawide.ini (HorPlus=0 brings back the game's zoomed 3D view).
@@ -30,11 +31,14 @@ Requirements
 * An ASI loader (dinput8.dll). A copy is included in the download.
 
 Shout outs
-Ultimate ASI Loader by ThirteenAG (MIT). The fix is also bundled with my GH5 / Warriors of Rock HUD mod, which is in beta 0.49 and can be [downloaded here](https://github.com/jgoa156/ghwtde-gh5wor-hud-mod/blob/main/releases/GH5-WoR_HUD_0.49.zip) (0.49 bundles Ultrawide Fix 1.0; its next version bundles 1.1). Everything besides multiplayer modes work for now, including menus and other elements.
+Ultimate ASI Loader by ThirteenAG (MIT). The fix is also bundled with my GH5 / Warriors of Rock HUD mod (1.0 bundles Ultrawide Fix 1.3), [here on Nexus](NEXUS_LINK_TO_THE_HUD_PAGE). Source: [github.com/jgoa156/ghwtde-ultrawide-fix](https://github.com/jgoa156/ghwtde-ultrawide-fix).
 
 ---------------------------------------------------------------------------
 Changelog (Nexus changelog field)
 
+1.3
+- New "wide" mode for the vocal highways (the default for vocals_highway_p1..p4): placed like the centred 16:9 picture but drawn across the full width, so the vocal notes, lyrics and lines reach the screen edges.
+- Developer-only diagnostics left out of the release build (smaller .asi).
 1.2
 - Band close-up camera shots no longer zoomed in on ultrawide (Hor+ on one more 3D projection).
 - New setting HorPlusSites (which projections get Hor+; the default is the tested set).
@@ -44,3 +48,9 @@ Changelog (Nexus changelog field)
 - Settings move to ghwtde_ultrawide.ini.
 1.0
 - HUD, menus and text as a centred 16:9 picture with per-screen modes (backgrounds, side panels, loading screens, YOU ROCK screens).
+
+---------------------------------------------------------------------------
+Screenshots (2560x1080, from the GH5 / WoR HUD final test runs)
+
+E:\Dev\ghwt\nexus-screenshots\full-band_deadbolt_fjord-of-swords_2560x1080.png  (Deadbolt, Fjord of Swords, full band in star power)
+E:\Dev\ghwt\nexus-screenshots\vocals_bohemian-rhapsody_infernal-hall_2560x1080.png  (Bohemian Rhapsody, Infernal Hall, vocals in star power)

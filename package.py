@@ -1,10 +1,10 @@
 r"""Builds the release zip: dist/GHWTDE-Ultrawide-Fix_<version>.zip (and a copy in releases/).
 Run build.bat first. The ASI loader (dinput8.dll) it bundles comes from ASI_LOADER (env, default
 E:/Dev/ghwt/asi-loader-9.7.4/dinput8.dll)."""
-import os, shutil
+import os, re, shutil
 
-VERSION = '1.2'
 ROOT = os.path.dirname(os.path.abspath(__file__))
+VERSION = re.search(r'#define UW_VERSION "([^"]+)"', open(os.path.join(ROOT, 'src', 'version.h')).read()).group(1)
 ASI_LOADER = os.environ.get('ASI_LOADER', r'E:\Dev\ghwt\asi-loader-9.7.4\dinput8.dll')
 
 name = f'GHWTDE-Ultrawide-Fix_{VERSION}'
