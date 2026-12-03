@@ -1,4 +1,4 @@
-# GHWT:DE Ultrawide Fix (v1.2)
+# GHWT:DE Ultrawide Fix (v1.3)
 
 An ASI plugin for **Guitar Hero World Tour: Definitive Edition** (32-bit, Direct3D 9) for screens wider than 16:9.
 By **WitchDoctoR**.
@@ -10,9 +10,13 @@ By **WitchDoctoR**.
 - **No ReShade needed (1.1):** it hooks the game's own Direct3D 9 device, so it works with any ReShade version or
   preset (or none), GShade and DXVK. Loaded by an ASI loader (included).
 
-**Download:** [`releases/GHWTDE-Ultrawide-Fix_1.2.zip`](releases/GHWTDE-Ultrawide-Fix_1.2.zip) or the
+**Download:** [`releases/GHWTDE-Ultrawide-Fix_1.3.zip`](releases/GHWTDE-Ultrawide-Fix_1.3.zip) or the
 [Releases page](https://github.com/jgoa156/ghwtde-ultrawide-fix/releases/latest). Install instructions are in the
 zip's README. Updating from 1.0: delete `ghwtde_ultrawide.addon32`.
+
+**1.3:** a **wide** mode for the vocal highways (`vocals_highway_p1..p4`, built in): placed like the centred 16:9
+picture but drawn across the full width, so the vocal notes, lyrics and lines reach the screen edges (`Wide=` adds
+element groups). The developer diagnostics are left out of the release build.
 
 **1.2:** Hor+ on a third projection (`0x711bac`): the band close-up shots are no longer zoomed in. `HorPlusSites`
 (bitmask, default 7) picks the projections; the two others found (`0x70d6dd`, `0x64ae7d`) crashed at boot and stay off.
@@ -48,7 +52,8 @@ its screen element, ancestors and texture checksum. Rules then pick a mode per d
 
 - **centre** (default), **left** / **right** (group pinned to a screen edge), **stretch** (full-screen gradients),
 - **cover** / **tile** / **slice** / **span** / **fill-left/right** (sprite vertices edited: backgrounds fill the
-  screen without distortion), **cover** for whole layouts (YOU ROCK screens), **bars** (black sides).
+  screen without distortion), **cover** for whole layouts (YOU ROCK screens), **bars** (black sides), **wide** (1.3:
+  placed like centre, vertices remapped across the full viewport; the vocal highways).
 - Text glyphs are queued by the engine and drawn later, so each text is flushed inside its wrapper to draw with its
   group's mode. Loading screens are 16:9 with black side bars by default (`LoadingFill=1`: their movie, a
   `DrawPrimitiveUP` outside the sprite system, is covered through a hook on the device's `DrawPrimitiveUP`).

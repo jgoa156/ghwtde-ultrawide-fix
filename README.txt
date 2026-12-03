@@ -1,4 +1,4 @@
-GHWT:DE Ultrawide Fix  (v1.2)
+GHWT:DE Ultrawide Fix  (v1.3)
 =============================
 By WitchDoctoR
 
@@ -10,6 +10,8 @@ the HUD. This plugin fixes both:
     the highway is the same size as on a 16:9 screen and sits right next to the HUD again. v1.2 also fixes the
     band close-up camera shots that were still zoomed in.
   - 2D: the HUD, menus and text are drawn as the closest 16:9 picture, centred (1920x1080 inside 2560x1080).
+    v1.3: the vocal highways are placed like that picture but drawn across the full width, so the vocal notes,
+    lyrics and lines reach the screen edges.
 
 v1.1 is an ASI plugin and no longer needs ReShade: it works with any ReShade version or preset (or none), GShade,
 DXVK and other effect packages, since it hooks the game itself instead of running inside ReShade.
@@ -33,7 +35,7 @@ INSTALL (into the folder with GHWT_Definitive.exe)
 UNINSTALL
   Delete ghwtde_ultrawide.asi and ghwtde_ultrawide.ini (and dinput8.dll if you copied it only for this).
 
-KNOWN LIMITS (v1.2)
+KNOWN LIMITS (v1.3)
   - Face-off / battle HUDs are not adjusted yet (centred 16:9).
   - Screens the plugin has no rule for stay a centred 16:9 picture (the 3D scene shows at the sides).
   - The per-element modes and the 3D fix hook GHWT_Definitive.exe; on another game build they switch off
@@ -56,12 +58,13 @@ ReShade.ini by v1.0 is still read for keys the ini does not set)
     Tile=ID:a:b[:f]                image part a..b repeats (mirrored) across the screen, the rest stays centred,
                                    its left edge fading in over width f (built in: title wall 5049d8f2:0.58:1:0.04)
   Element groups (hex element ids; the element and everything under it):
-    Left=  Right=  Centre=  Bars=  (built in: select-mode paper 97dc36b4 + header 29aa72ea, instrument paper
+    Left=  Right=  Centre=  Bars=  Wide=  (built in: select-mode paper 97dc36b4 + header 29aa72ea, instrument paper
                                    98fe6fdc, song intro 43823aca, title screen flash ce1ae821 -> left;
                                    title screen flash 3415d542 -> right; loading screen aed7cd2e -> bars;
                                    YOU ROCK layouts a39d36f7, c5fe03f7, 427ea435, the exploding text
                                    6139b417 and its sparks 32cc87b4, the WoR HUD mod's YOU ROCK bolts
-                                   881079ee -> cover)
+                                   881079ee -> cover; vocal highways c1b5818a, 58bcd030, 2fbbe0a6,
+                                   b1df7505 -> wide: full width, placed like the centred picture)
   Built in as well: song list side art 4b93dd1e / b19ce07d grow from the screen edges; title screen overlay
   f8d1f74f stretches.
   LoadingFill=0          1 = loading screens fill the width instead (the movie is scaled to cover the screen; the
