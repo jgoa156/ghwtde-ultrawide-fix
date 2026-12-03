@@ -53,8 +53,10 @@ its screen element, ancestors and texture checksum. Rules then pick a mode per d
   group's mode. Loading screens are 16:9 with black side bars by default (`LoadingFill=1`: their movie, a
   `DrawPrimitiveUP` outside the sprite system, is covered through a hook on the device's `DrawPrimitiveUP`).
 
-With `Catalog=1` (in `ghwtde_ultrawide.ini`) (off by default: it slows the game down with moving text), every new element is logged once to
-`ghwtde_ultrawide_catalog.txt` (ids, textures, rects) for writing new rules.
+Developer builds only (`build.bat dev`, `UW_DEV`; the release build ignores these): with `Catalog=1` in
+`ghwtde_ultrawide.ini` every new element is logged once to `ghwtde_ultrawide_catalog.txt` (ids, textures, rects) for
+writing new rules (it slows the game down with moving text), `DumpFrames=` dumps the listed frames' 2D draws, and
+Ctrl+Shift+U appends the current frame's UI draws to `ghwtde_ultrawide_dump.txt`.
 
 ## Build
 

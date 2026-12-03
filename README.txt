@@ -69,10 +69,6 @@ ReShade.ini by v1.0 is still read for keys the ini does not set)
                          it at 16:9, anchored so the ring and the LOADING plate stay whole). 
   AutoAnchor=0           experimental: pin any panel whose art touches a screen edge
   AnchorInHud=0          allow pinning inside the gameplay HUD
-  Catalog=0              1 = developer log: every new element once to ghwtde_ultrawide_catalog.txt, plus one frame
-                         dump per movie screen (slows the game down with moving text; leave off)
   CompositePS=DE796938   (pixel shader hash of the game's scene composite; only change if a DE update breaks it)
-  Ctrl+Shift+U appends the frame's UI draws to
-  ghwtde_ultrawide_dump.txt next to the game exe.
 CREDITS
   Ultimate ASI Loader by ThirteenAG (MIT). v1.0 was built on the ReShade add-on API by crosire (BSD-3-Clause).
